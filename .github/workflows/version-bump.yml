@@ -1,4 +1,4 @@
-name: CLSS Version Bump
+name: CLSS Version Release
 
 on:
   workflow_dispatch:
@@ -6,8 +6,11 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
-  version-bump:
+  release:
     runs-on: ubuntu-latest
 
     steps:
@@ -31,12 +34,25 @@ jobs:
           new_version="$major.$minor.$patch"
           echo $new_version > VERSION
           echo "Updated version: $new_version"
+          echo "VERSION=$new_version" >> $GITHUB_ENV
 
       - name: Commit version bump
         run: |
           git add VERSION
-          git commit -m "chore: bump version to $(cat VERSION)" || echo "No changes to commit"
+          git commit -m "chore: bump version to $VERSION" || echo "No changes to commit"
 
-      - name: Push changes
+      - name: Create Git tag
         run: |
-          git push
+          git tag "v$VERSION"
+
+      - name: Push commit and tag
+        run: |
+          git push origin main
+          git push origin "v$VERSION"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: CLSS Framework v${{ env.VERSION }}
+          generate_release_notes: true
