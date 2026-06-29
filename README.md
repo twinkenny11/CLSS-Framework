@@ -1,79 +1,39 @@
 # CLSS Framework
 
-CLSS (Candle Liquidity Sweep Structure) Framework is a modular trading strategy and analysis system designed for building, testing, and optimizing rule-based price action strategies, particularly around liquidity sweeps, market structure shifts, and fair value gaps (FVGs).
-
----
-
 ## Overview
+CLSS (Consolidated Liquidity Sweep System) is a rule-based institutional trading framework designed around a deterministic 5-step execution model.
 
-The CLSS Framework provides a structured way to:
+### Step 1 — FVG Formation Engine
+- 3-candle ICT Fair Value Gap structure
+- Candle 2 is displacement candle
+- Minimum displacement threshold: configurable (default 4.5%)
+- Candle 3 may wick beyond Candle 2 wick
+- Candle 3 must NOT close beyond Candle 2 wick
+- Candle 3 rejection wick becomes SL1
 
-- Identify liquidity sweeps (stop hunts)
-- Detect market structure shifts (MSS/CHOCH)
-- Build entry models based on FVG confluence
-- Define structured Stop Loss (SL) and Take Profit (TP) logic
-- Track performance metrics such as win rate, risk-reward, and expectancy
+### Step 2 — Rejection & Consolidation Engine
+- First FVG tap becomes Reference Rejection Candle (RRC)
+- RRC must NOT close inside FVG
+- After RRC:
+  - Price may wick into FVG
+  - Price may close inside FVG
+- No candle may close beyond RRC High
+- Max consolidation window: 7 candles
+- If SL1 not swept within 7 candles → setup expires
 
----
+### Step 3 — Liquidity Sweep Engine
+- SL1 must be swept
+- Sweep candle must reclaim and CLOSE above SL1
+- Rejection low becomes SL2
 
-## Core Features
+### Step 4 — Entry Engine
+- SL2 must be swept
+- Same candle must reclaim and CLOSE above SL2
+- Entry is confirmed ONLY after candle close
 
-### 1. Liquidity Sweep Detection
-- Detects candles that sweep above/below key swing highs and lows
-- Validates sweep conditions to avoid false signals
+### Step 5 — Risk & Target Engine
+- Stop Loss: below SL2 rejection low
+- Take Profit: top of original FVG (Candle 1 High)
 
-### 2. Structure-Based Entries
-- Uses market structure breaks (MSS/CHOCH) for confirmation
-- Entry signals only trigger after valid structure conditions
-
-### 3. FVG-Based Targeting
-- First Fair Value Gap (FVG) candle high/low used as primary TP target
-- Improves probabilistic exit modeling
-
-### 4. Stop Loss Logic
-- SL is dynamically placed based on liquidity structure
-- Prevents invalid entries from executing trades
-
-### 5. Performance Optimization Layer
-- Tracks win rate
-- Measures risk-to-reward ratio (RR)
-- Calculates expectancy over backtested trades
-
-### 6. Reset System
-- Includes a reset-to-default function to restore all settings
-- Prevents configuration errors during optimization or testing
-
----
-
-## Roadmap
-
-- [x] Step 1–5 core framework design
-- [x] Liquidity sweep + FVG logic
-- [ ] Full TradingView Pine Script implementation
-- [ ] GitHub version control + releases
-- [ ] UI dashboard for performance tracking
-- [ ] Advanced optimization engine
-
----
-
-## Tech Stack
-
-- TradingView Pine Script (v5)
-- GitHub for version control
-- Optional Python analytics module (future expansion)
-
----
-
-## Usage Concept
-
-1. Load CLSS script on TradingView
-2. Enable liquidity sweep detection
-3. Wait for structure confirmation
-4. Enter on valid CLSS setup
-5. Exit at FVG or structure invalidation
-
----
-
-## Disclaimer
-
-This framework is for educational and research purposes only. Trading involves risk, and no strategy guarantees profit.
+## Status
+CLSS v0.1 — Strict rule engine implemented
