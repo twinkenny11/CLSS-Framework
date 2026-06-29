@@ -1,0 +1,106 @@
+//@version=5
+indicator("CLSS Dual Engine Indicator v0.1", overlay=true, max_labels_count=500, max_lines_count=500)
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 INPUTS
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+dispPerc = input.float(4.5, "Min Displacement %") / 100
+swingLen  = input.int(5, "Swing Length")
+maxBars   = input.int(7, "RRC Max Window")
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 STRUCTURE
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ph = ta.pivothigh(high, swingLen, swingLen)
+pl = ta.pivotlow(low, swingLen, swingLen)
+
+var float lastHigh = na
+var float lastLow  = na
+
+if not na(ph)
+    lastHigh := ph
+if not na(pl)
+    lastLow := pl
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 STEP 1 — FVG ENGINE
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+bullFVG = low > high[2]
+
+body2 = math.abs(close[1] - open[1])
+range2 = high[1] - low[1]
+dispOK = range2 > 0 ? (body2 / range2 >= dispPerc) : false
+
+var float fvgHigh = na
+var float fvgLow  = na
+var float sl1     = na
+var float sl2     = na
+
+setup = false
+
+if bullFVG and dispOK
+    fvgHigh := high[2]
+    fvgLow  := low
+    sl1     := high[1]
+    setup   := true
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 STEP 2 — RRC
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+var float rrcHigh = na
+var int rrcBar = na
+
+rrcTap = setup and low <= fvgHigh and high >= fvgLow
+
+if rrcTap and na(rrcBar)
+    rrcHigh := high
+    rrcBar := bar_index
+
+expired = setup and not na(rrcBar) and (bar_index - rrcBar > maxBars)
+
+if expired
+    setup := false
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 STEP 3 — SL1 SWEEP
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+sweepSL1 = setup and not na(sl1) and low < sl1 and close > sl1
+
+if sweepSL1
+    sl2 := low
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 STEP 4 — ENTRY (SL2 SWEEP)
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+entry = sweepSL1 and not na(sl2) and low < sl2 and close > sl2
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 STEP 5 — TARGET
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+tp = fvgHigh
+
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// 📌 VISUALS
+//━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+plot(fvgHigh, "FVG High", color=color.red, style=plot.style_linebr)
+plot(fvgLow, "FVG Low", color=color.green, style=plot.style_linebr)
+plot(sl1, "SL1", color=color.orange, style=plot.style_linebr)
+plot(sl2, "SL2", color=color.purple, style=plot.style_linebr)
+
+// Labels
+if bullFVG
+    label.new(bar_index, high, "FVG", style=label.style_label_down, color=color.red)
+
+if sweepSL1
+    label.new(bar_index, low, "SL1 SWEEP", style=label.style_label_up, color=color.orange)
+
+if entry
+    label.new(bar_index, low, "ENTRY", style=label.style_label_up, color=color.lime)
+
+// TP line
+if entry
+    line.new(bar_index, close, bar_index + 10, tp, style=line.style_dashed, color=color.green)
+    line.new(bar_index, close, bar_index + 10, sl2, style=line.style_dashed, color=color.red)
+
+// Alerts
+alertcondition(entry, title="CLSS ENTRY", message='{"signal":"ENTRY","ticker":"{{ticker}}","price":"{{close}}"}')
